@@ -5,6 +5,7 @@ import com.turtlesafety.radar.core.risk.RiskAssessment
 import com.turtlesafety.radar.core.settings.LocalAiMode
 import com.turtlesafety.radar.core.settings.Sensitivity
 import com.turtlesafety.radar.media.MediaScanResult
+import com.turtlesafety.radar.parent.usage.UsageSnapshot
 
 /** Parent Console の表示状態。ViewModel が `StateFlow` で提供する。 */
 data class ParentConsoleState(
@@ -20,6 +21,11 @@ data class ParentConsoleState(
     val monitoredApps: Set<String> = emptySet(),
     val mediaCheckerEnabled: Boolean = true,
     val localAiMode: LocalAiMode = LocalAiMode.BASIC,
+    val ngWords: Set<String> = emptySet(),
+    val ngWordError: String? = null,
+    val usageSnapshot: UsageSnapshot? = null,
+    val usageLoading: Boolean = false,
+    val deviceOwnerEnabled: Boolean = false,
 
     val notificationListenerEnabled: Boolean = false,
     val safetyImeEnabled: Boolean = false,

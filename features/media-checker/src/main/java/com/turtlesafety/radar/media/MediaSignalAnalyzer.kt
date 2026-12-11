@@ -63,7 +63,11 @@ object MediaSignalAnalyzer {
             extractedTextPreview = previewOf(extractedText),
             qrPayloads = normalizedQrPayloads,
             signals = signals,
-            warningMessage = warningFor(score, normalizedQrPayloads.isNotEmpty()),
+            warningMessage = warningFor(
+                score,
+                normalizedQrPayloads.isNotEmpty(),
+                RiskCategory.CUSTOM_NG_WORD in categories,
+            ),
         )
     }
 
@@ -79,9 +83,10 @@ object MediaSignalAnalyzer {
         return if (parts.isEmpty()) "no image risk detected" else parts.joinToString(separator = " | ")
     }
 
-    private fun warningFor(score: Int, hasQr: Boolean): String = when {
+    private fun warningFor(score: Int, hasQr: Boolean, hasNgWord: Boolean): String = when {
         score >= 4 && hasQr -> "QR や連絡先情報の共有につながる可能性があります。保護者に相談してください"
         score >= 4 -> "画像内に高リスクの情報が含まれる可能性があります。保護者に相談してください"
+        hasNgWord -> "画像内に登録した NG ワードが見つかりました。内容を確認してください"
         score >= 2 -> "画像内の連絡先や個人情報に注意してください"
         hasQr -> "QR コードを検出しました。共有前に内容を確認してください"
         else -> "問題は見つかりませんでした"

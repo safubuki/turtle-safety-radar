@@ -82,8 +82,12 @@ class ParentAlertNotifier(
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(appContext).notify(log.id.toInt(), builder.build())
+        } catch (_: SecurityException) {
+            // 権限確認後に通知許可が取り消された場合も監視処理を終了させない。
+        } catch (_: RuntimeException) {
+            // 通知の失敗は、保存済みの検知履歴に影響させない。
         }
     }
 

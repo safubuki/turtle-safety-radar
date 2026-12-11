@@ -3,6 +3,7 @@ package com.turtlesafety.radar.ime
 import com.turtlesafety.radar.core.log.DetectionLogRepository
 import com.turtlesafety.radar.core.risk.DetectionSource
 import com.turtlesafety.radar.core.risk.RiskAssessment
+import com.turtlesafety.radar.core.risk.RiskCategory
 import com.turtlesafety.radar.core.risk.RiskEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,11 +15,11 @@ import kotlinx.coroutines.launch
  *
  * - 入力テキストをリスクエンジンで評価
  * - 結果に応じて [WarningLevel] を返す
- * - 高リスクのみログ保存をスケジュール
+ * - 高リスクまたは家庭で指定した NG ワードの一致をログ保存
  *
  * 仕様書 §5.3 / §17.3 を反映:
  * - 全文は保存しない (RiskAssessment.excerpt 経由で短い抜粋のみ)
- * - 高リスクのみ最小限ログを保存 (MIN_LOG_SCORE)
+ * - 一般の判定は MIN_LOG_SCORE 以上、登録 NG ワードは警告強度と別に記録する
  */
 class PreSendChecker(
     private val riskEngine: RiskEngine,
@@ -31,7 +32,7 @@ class PreSendChecker(
             return CheckResult(level = WarningLevel.NONE, assessment = RiskAssessment.NONE)
         }
         val assessment = riskEngine.assess(text, DetectionSource.IME)
-        if (assessment.score >= MIN_LOG_SCORE) {
+        if (assessment.score >= MIN_LOG_SCORE || RiskCategory.CUSTOM_NG_WORD in assessment.categories) {
             scope.launch {
                 runCatching {
                     repository.record(assessment, DetectionSource.IME, appName = null)

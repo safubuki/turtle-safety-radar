@@ -23,4 +23,7 @@ enum class RiskCategory {
 
     /** §7.6 身元不明リスク: 年齢/学校/本名不明、顔写真だけ要求 など。 */
     IDENTITY_UNKNOWN,
+
+    /** 家庭で指定した NG ワードとの一致。送信や発言の確定を意味しない。 */
+    CUSTOM_NG_WORD,
 }

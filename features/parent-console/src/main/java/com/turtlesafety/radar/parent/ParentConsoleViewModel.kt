@@ -1,6 +1,7 @@
 package com.turtlesafety.radar.parent
 
 import android.app.Application
+import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -15,6 +16,10 @@ import com.turtlesafety.radar.notif.NotificationListenerPermission
 import com.turtlesafety.radar.ime.SafetyImePermission
 import com.turtlesafety.radar.parent.system.ParentNotificationPermission
 import com.turtlesafety.radar.parent.system.PermissionStateMonitor
+import com.turtlesafety.radar.parent.usage.AppUsageReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +29,8 @@ import kotlinx.coroutines.launch
 class ParentConsoleViewModel(application: Application) : AndroidViewModel(application) {
 
     private val services = Radar.services()
+    private val usageReader = AppUsageReader(application)
+    private var usageJob: Job? = null
     private val permissionMonitor = PermissionStateMonitor(
         context = application,
         repository = services.detectionLogRepository,
@@ -49,6 +56,7 @@ class ParentConsoleViewModel(application: Application) : AndroidViewModel(applic
                 monitoredApps = services.settingsStore.monitoredApps,
                 mediaCheckerEnabled = services.settingsStore.mediaCheckerEnabled,
                 localAiMode = services.settingsStore.localAiMode,
+                ngWords = services.settingsStore.ngWords,
             )
         }
         viewModelScope.launch {
@@ -124,6 +132,39 @@ class ParentConsoleViewModel(application: Application) : AndroidViewModel(applic
         services.settingsStore.localAiMode = mode
         _state.update { it.copy(localAiMode = mode) }
     }
+
+    fun addNgWord(raw: String) {
+        val word = raw.trim()
+        val error = when {
+            word.isBlank() -> "NGワードを入力してください"
+            word.length > 50 -> "1つのNGワードは50文字以内にしてください"
+            word in _state.value.ngWords -> "このNGワードは登録済みです"
+            _state.value.ngWords.size >= 100 -> "NGワードは100件まで登録できます"
+            else -> null
+        }
+        if (error != null) {
+            _state.update { it.copy(ngWordError = error) }
+            return
+        }
+        services.settingsStore.ngWords = _state.value.ngWords + word
+        _state.update { it.copy(ngWords = services.settingsStore.ngWords, ngWordError = null) }
+    }
+
+    fun removeNgWord(word: String) {
+        services.settingsStore.ngWords = _state.value.ngWords - word
+        _state.update { it.copy(ngWords = services.settingsStore.ngWords, ngWordError = null) }
+    }
+
+    fun refreshUsage() {
+        usageJob?.cancel()
+        usageJob = viewModelScope.launch {
+            _state.update { it.copy(usageLoading = true) }
+            val snapshot = withContext(Dispatchers.IO) { usageReader.readToday() }
+            _state.update { it.copy(usageSnapshot = snapshot, usageLoading = false) }
+        }
+    }
+
+    fun openUsageSettings() = usageReader.openSettings()
 
     fun runMediaCheck(uri: Uri) {
         if (!services.settingsStore.mediaCheckerEnabled) return
@@ -252,6 +293,7 @@ class ParentConsoleViewModel(application: Application) : AndroidViewModel(applic
     // -----------------------------------------------------------------------
 
     fun refreshPermissions(context: Context) {
+        refreshUsage()
         viewModelScope.launch {
             // 直近の保存状態と比較して、無効化があれば SYSTEM ログを残す。
             permissionMonitor.snapshotAndReport()
@@ -262,6 +304,8 @@ class ParentConsoleViewModel(application: Application) : AndroidViewModel(applic
                     safetyImeIsDefault = SafetyImePermission.isDefault(context),
                     parentNotificationsEnabled = ParentNotificationPermission.isEnabled(context),
                     accessibilityEnabled = com.turtlesafety.radar.watcher.AccessibilityWatcherPermission.isEnabled(context),
+                    deviceOwnerEnabled = context.getSystemService(DevicePolicyManager::class.java)
+                        ?.isDeviceOwnerApp(context.packageName) == true,
                 )
             }
         }

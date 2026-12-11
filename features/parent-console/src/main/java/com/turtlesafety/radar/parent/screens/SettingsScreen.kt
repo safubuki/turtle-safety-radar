@@ -5,6 +5,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +20,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +44,17 @@ fun SettingsScreen(
     state: ParentConsoleState,
     vm: ParentConsoleViewModel,
 ) {
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    if (showDiagnostics) {
+        Column(Modifier.fillMaxSize()) {
+            TextButton(onClick = { showDiagnostics = false }, modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text("設定に戻る")
+            }
+            Box(Modifier.weight(1f)) { DiagnosticsScreen(state, vm) }
+        }
+        return
+    }
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
     ) { uri ->
@@ -44,15 +64,32 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(20.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = "設定",
-            style = MaterialTheme.typography.titleLarge,
+            text = "見守りの設定",
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("見守りを始める", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("必要な機能だけ許可してください。利用状況と検知結果はこの端末内で確認します。", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = vm::openUsageSettings) {
+                    Text(if (state.usageSnapshot?.accessGranted == true) "利用状況へのアクセス · 許可済み" else "利用状況へのアクセスを設定")
+                }
+                TextButton(onClick = { vm.openAccessibilitySettings(context) }) {
+                    Text(if (state.accessibilityEnabled) "入力欄の見守り · 許可済み" else "入力欄の見守りを設定")
+                }
+                TextButton(onClick = { vm.openNotificationListenerSettings(context) }) {
+                    Text(if (state.notificationListenerEnabled) "通知の見守り · 許可済み" else "通知の見守りを設定")
+                }
+                Text("通知を読み取る対象は現在 ${state.monitoredApps.size} アプリです。入力欄の監視範囲とは異なります。", style = MaterialTheme.typography.bodySmall)
+            }
+        }
 
         SensitivitySection(state = state, onSet = vm::setSensitivity)
         MediaCheckerSection(
@@ -64,19 +101,21 @@ fun SettingsScreen(
             currentMode = state.localAiMode,
             onSet = vm::setLocalAiMode,
         )
+        TextButton(onClick = { showDiagnostics = true }) { Text("権限の詳細と動作確認") }
     }
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun SensitivitySection(state: ParentConsoleState, onSet: (Sensitivity) -> Unit) {
     Card(colors = CardDefaults.cardColors()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text = "検知感度", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                text = "リスクスコアにこのオフセットを加算します。",
+                text = "危険な文脈への反応を調整します。登録したNGワードは感度に関係なく検知します。",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Sensitivity.entries.forEach { s ->
                     FilterChip(
                         selected = state.sensitivity == s,
@@ -103,12 +142,12 @@ private fun MediaCheckerSection(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Media Checker",
+                        text = "画像の見守り",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "新しいスクリーンショットを自動検査します。手動検査でも試せます。",
+                        text = "選択した画像の文字やQRコードを検査します。自動検査には写真へのアクセス許可とサービス稼働が必要です。",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -187,13 +226,13 @@ private fun LocalAiSection(
 
     Card(colors = CardDefaults.cardColors()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = "Local AI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(text = "文章の判定方法", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
                 text = description.summary,
                 style = MaterialTheme.typography.bodySmall,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LocalAiMode.entries.forEach { mode ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(LocalAiMode.BASIC, LocalAiMode.STANDARD).forEach { mode ->
                     FilterChip(
                         selected = currentMode == mode,
                         onClick = { onSet(mode) },
@@ -210,7 +249,7 @@ private fun LocalAiSection(
 }
 
 private fun Sensitivity.label(): String = when (this) {
-    Sensitivity.LOW -> "低 (-1)"
+    Sensitivity.LOW -> "控えめ"
     Sensitivity.NORMAL -> "標準"
-    Sensitivity.HIGH -> "高 (+1)"
+    Sensitivity.HIGH -> "敏感"
 }

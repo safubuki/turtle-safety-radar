@@ -4,6 +4,7 @@ package com.turtlesafety.radar.parent
 sealed interface Screen {
     data object Home : Screen
     data object Logs : Screen
+    data object Rules : Screen
     data object Settings : Screen
 }
 

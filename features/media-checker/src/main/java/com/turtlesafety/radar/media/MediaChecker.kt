@@ -18,6 +18,8 @@ class MediaChecker(
     private val repository: DetectionLogRepository,
 ) {
 
+    private val resultRecorder = MediaResultRecorder(repository)
+
     private val barcodeScanner = BarcodeScanning.getClient(
         BarcodeScannerOptions.Builder()
             .setBarcodeFormats(
@@ -45,13 +47,7 @@ class MediaChecker(
             qrPayloads = qrPayloads,
             riskEngine = riskEngine,
         )
-        if (result.score >= MIN_LOG_SCORE) {
-            repository.record(
-                assessment = result.assessment,
-                source = result.source,
-                appName = null,
-            )
-        }
+        resultRecorder.recordIfNeeded(result)
         return result
     }
 

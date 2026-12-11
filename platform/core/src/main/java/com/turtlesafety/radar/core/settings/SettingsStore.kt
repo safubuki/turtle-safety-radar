@@ -27,6 +27,18 @@ class SettingsStore(context: Context) {
             prefs.edit().putStringSet(KEY_MONITORED_APPS, value).apply()
         }
 
+    /** 家庭で指定した NG ワード。空文字を除き、保存前に件数と長さを検証する。 */
+    var ngWords: Set<String>
+        get() = prefs.getStringSet(KEY_NG_WORDS, emptySet())?.toSet().orEmpty()
+        set(value) {
+            val cleaned = value.map(String::trim).filter(String::isNotEmpty).toSet()
+            require(cleaned.size <= MAX_NG_WORDS) { "NG ワードは $MAX_NG_WORDS 語まで登録できます" }
+            require(cleaned.all { it.length <= MAX_NG_WORD_LENGTH }) {
+                "NG ワードは 1 語 $MAX_NG_WORD_LENGTH 文字以内で入力してください"
+            }
+            prefs.edit().putStringSet(KEY_NG_WORDS, cleaned).apply()
+        }
+
     var mediaCheckerEnabled: Boolean
         get() = prefs.getBoolean(KEY_MEDIA_CHECKER_ENABLED, true)
         set(value) {
@@ -54,8 +66,12 @@ class SettingsStore(context: Context) {
         private const val PREFS_NAME = "radar_settings"
         private const val KEY_SENSITIVITY = "sensitivity"
         private const val KEY_MONITORED_APPS = "monitored_apps"
+        private const val KEY_NG_WORDS = "ng_words"
         private const val KEY_MEDIA_CHECKER_ENABLED = "media_checker_enabled"
         private const val KEY_LOCAL_AI_MODE = "local_ai_mode"
+
+        const val MAX_NG_WORDS = 100
+        const val MAX_NG_WORD_LENGTH = 50
 
         /** 仕様書 §5.2 の主要対象。インストール未確認でも安全に保持できる。 */
         val DEFAULT_MONITORED_APPS: Set<String> = setOf(

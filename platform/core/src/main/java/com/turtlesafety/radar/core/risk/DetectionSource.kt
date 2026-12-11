@@ -8,6 +8,9 @@ enum class DetectionSource {
     /** Safety IME での入力前検査。 */
     IME,
 
+    /** ユーザー補助に公開された入力欄の変更。送信の確定ではない。 */
+    ACCESSIBILITY,
+
     /** Media Checker の画像検査。 */
     IMAGE,
 

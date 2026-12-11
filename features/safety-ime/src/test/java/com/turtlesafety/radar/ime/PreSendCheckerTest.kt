@@ -4,6 +4,7 @@ import com.turtlesafety.radar.core.log.DetectionLog
 import com.turtlesafety.radar.core.log.DetectionLogDao
 import com.turtlesafety.radar.core.log.DetectionLogRepository
 import com.turtlesafety.radar.core.risk.RuleBasedRiskEngine
+import com.turtlesafety.radar.core.risk.CustomNgWordRiskEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -92,5 +93,43 @@ class PreSendCheckerTest {
         val log = dao.inserted.single()
         assertEquals("IME", log.source)
         assertTrue("score should be >=4, got ${log.score}", log.score >= 4)
+    }
+
+    @Test
+    fun `custom NG word is logged at score three while warning stays WARN`() = runTest {
+        val dao = RecordingDao()
+        val checker = PreSendChecker(
+            riskEngine = CustomNgWordRiskEngine(RuleBasedRiskEngine()) { setOf("ngword") },
+            repository = DetectionLogRepository(dao),
+            scope = this,
+        )
+        val original = "前".repeat(100) + "ＮＧＷＯＲＤ" + "後".repeat(100)
+        val result = checker.check(original)
+        assertEquals(3, result.assessment.score)
+        assertEquals(PreSendChecker.WarningLevel.WARN, result.level)
+        advanceUntilIdle()
+        val log = dao.inserted.single()
+        assertEquals("IME", log.source)
+        assertTrue(log.categories.contains("CUSTOM_NG_WORD"))
+        assertTrue(log.excerpt!!.contains("ＮＧＷＯＲＤ"))
+        assertTrue(log.excerpt!!.length <= CustomNgWordRiskEngine.MAX_EXCERPT_CHARS)
+    }
+
+    @Test
+    fun `removing custom word stops recording subsequent identical checks`() = runTest {
+        val dao = RecordingDao()
+        var words = setOf("ngword")
+        val checker = PreSendChecker(
+            riskEngine = CustomNgWordRiskEngine(RuleBasedRiskEngine()) { words },
+            repository = DetectionLogRepository(dao),
+            scope = this,
+        )
+        checker.check("NGWORD")
+        advanceUntilIdle()
+        words = emptySet()
+        val result = checker.check("NGWORD")
+        advanceUntilIdle()
+        assertEquals(PreSendChecker.WarningLevel.NONE, result.level)
+        assertEquals(1, dao.inserted.size)
     }
 }

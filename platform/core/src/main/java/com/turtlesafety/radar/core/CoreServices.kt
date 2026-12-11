@@ -6,6 +6,7 @@ import com.turtlesafety.radar.core.log.DetectionLogDao
 import com.turtlesafety.radar.core.log.DetectionLogRepository
 import com.turtlesafety.radar.core.log.LogRetentionEnforcer
 import com.turtlesafety.radar.core.risk.LocalAiAwareRiskEngine
+import com.turtlesafety.radar.core.risk.CustomNgWordRiskEngine
 import com.turtlesafety.radar.core.risk.RiskEngine
 import com.turtlesafety.radar.core.risk.RuleBasedRiskEngine
 import com.turtlesafety.radar.core.risk.SensitivityAwareRiskEngine
@@ -27,12 +28,15 @@ class CoreServices internal constructor(applicationContext: Context) {
         LogRetentionEnforcer(detectionLogDao)
     val pinManager: PinManager = PinManager(applicationContext)
     val settingsStore: SettingsStore = SettingsStore(applicationContext)
-    val riskEngine: RiskEngine = SensitivityAwareRiskEngine(
-        delegate = LocalAiAwareRiskEngine(
-            delegate = RuleBasedRiskEngine(),
-            currentMode = { settingsStore.localAiMode },
+    val riskEngine: RiskEngine = CustomNgWordRiskEngine(
+        delegate = SensitivityAwareRiskEngine(
+            delegate = LocalAiAwareRiskEngine(
+                delegate = RuleBasedRiskEngine(),
+                currentMode = { settingsStore.localAiMode },
+            ),
+            currentSensitivity = { settingsStore.sensitivity },
         ),
-        currentSensitivity = { settingsStore.sensitivity },
+        currentNgWords = { settingsStore.ngWords },
     )
 }
 
